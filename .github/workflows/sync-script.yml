@@ -1,6 +1,12 @@
 name: sync-script
+
 on:
   workflow_dispatch:
+    inputs:
+      source_url:
+        description: '要同步的脚本下载地址'
+        required: false
+        default: 'https://aka.doubaocdn.com/s/8hspmHjp4B'
   push:
     branches: [ main ]
     paths:
@@ -14,16 +20,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download script
+
+      - name: Download
+        env:
+          SRC: ${{ github.event.inputs.source_url || 'https://aka.doubaocdn.com/s/8hspmHjp4B' }}
         run: |
-          curl -sSL --retry 3 --max-time 180 -o xuscript_new.lua "https://aka.doubaocdn.com/s/8hspmHjp4B"
+          curl -sSL --retry 3 --max-time 180 -o xuscript_new.lua "$SRC"
           echo "downloaded bytes: $(stat -c%s xuscript_new.lua)"
-          head -c 120 xuscript_new.lua
+          head -c 150 xuscript_new.lua
+
+      - name: Sanity check
+        run: |
+          test -s xuscript_new.lua
+          if grep -qi '<html' xuscript_new.lua; then echo 'got html, abort'; exit 1; fi
+          echo 'ok'
+
       - name: Commit
         run: |
           git config user.name "xun-sync"
           git config user.email "xun-sync@users.noreply.github.com"
           mv xuscript_new.lua xuscript.lua
-          git add -A
+          git add xuscript.lua
           git commit -m "sync xuscript.lua" || echo "no changes"
           git push
