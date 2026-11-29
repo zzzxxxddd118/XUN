@@ -1,0 +1,29 @@
+name: sync-script
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/sync-script.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download script
+        run: |
+          curl -sSL --retry 3 --max-time 180 -o xuscript_new.lua "https://aka.doubaocdn.com/s/8hspmHjp4B"
+          echo "downloaded bytes: $(stat -c%s xuscript_new.lua)"
+          head -c 120 xuscript_new.lua
+      - name: Commit
+        run: |
+          git config user.name "xun-sync"
+          git config user.email "xun-sync@users.noreply.github.com"
+          mv xuscript_new.lua xuscript.lua
+          git add -A
+          git commit -m "sync xuscript.lua" || echo "no changes"
+          git push
