@@ -5357,14 +5357,9 @@ local function makeWindShim(W)
                 SideBarWidth = 132,
                 ScrollBarEnabled = true,
                 Topbar = {Height = 44, ButtonsType = "Mac"},
-                OpenButton = {
-                    Title = HUB,
-                    Enabled = true,
-                    Draggable = true,
-                    CornerRadius = UDim.new(1, 0),
-                    StrokeThickness = 1.5,
-                    Color = ColorSequence.new(Color3.fromRGB(124, 92, 255), Color3.fromRGB(0, 229, 255)),
-                },
+                -- 悬浮球下面自己画（常驻、可拖、点一下开关），这里关掉 WindUI 自带的，
+                -- 否则两个球会叠在一起，而且自带的只在关窗时才出现，不能用来关窗
+                OpenButton = { Enabled = false },
             })
         end)
         if not ok or not w then
@@ -5392,6 +5387,29 @@ local function makeWindShim(W)
     end
 
     function Win:Init() end
+
+    -- 悬浮球用：切换窗口开关，返回切换后的状态（true = 现在开着）
+    function Win:IsOpen()
+        local w = M._win
+        if not w then return false end
+        if type(w.Closed) == "boolean" then return not w.Closed end
+        return M._state ~= false
+    end
+
+    function Win:Toggle()
+        local w = M._win
+        if not w then return false end
+        -- 库自己有 Closed 字段就以它为准；没有就靠 M._state 记住上次状态
+        local wasOpen
+        if type(w.Closed) == "boolean" then wasOpen = not w.Closed else wasOpen = M._state ~= false end
+        pcall(function()
+            if w.Toggle then w:Toggle()
+            elseif wasOpen then w:Close()
+            else w:Open() end
+        end)
+        M._state = not wasOpen
+        return not wasOpen
+    end
 
     function Win:Destroy()
         pcall(function()
@@ -6479,6 +6497,123 @@ local function buildUI()
 end
 
 ----------------------------------------------------------------
+-- 常驻悬浮球：点一下开关界面，可拖着走（手机纯触摸）
+----------------------------------------------------------------
+local floatGui, floatBtn
+
+-- 备用界面模式下，OrionLib 的窗口容器叫 "Orion"
+local function findOrionRoot()
+    local hosts = {lp.PlayerGui, CoreGui}
+    pcall(function()
+        if gethui then
+            local h = gethui()
+            if h and h ~= CoreGui then table.insert(hosts, h) end
+        end
+    end)
+    for _,host in ipairs(hosts) do
+        local ok, kids = pcall(function() return host:GetChildren() end)
+        if ok and kids then
+            for _,g in ipairs(kids) do
+                if g:IsA("ScreenGui") and g.Name == "Orion" then
+                    return g
+                end
+            end
+        end
+    end
+end
+
+local function toggleUI()
+    if ORION_MODE == "wind" and Window and type(Window.Toggle) == "function" then
+        -- 打开时界面自己会弹出来，不用再提示；收起时提醒一句免得以为脚本没了
+        if not Window:Toggle() then notify(HUB, "已收起，点悬浮球再打开", 2) end
+        return
+    end
+    local root = findOrionRoot()
+    if root then
+        root.Enabled = not root.Enabled
+        if not root.Enabled then notify(HUB, "已收起，点悬浮球再打开", 2) end
+    else
+        notify(HUB, "界面关不掉，只能重开脚本", 3)
+    end
+end
+
+local function makeFloatBall()
+    if floatGui and floatGui.Parent then return end
+    local gui = new("ScreenGui", {
+        Name = "XuFloatBall",
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+        DisplayOrder = 99999,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    }, lp.PlayerGui)
+    floatGui = gui
+
+    local btn = new("TextButton", {
+        Name = "Ball",
+        Size = UDim2.fromOffset(50, 50),
+        Position = UDim2.new(1, -64, 0.5, -25),
+        BackgroundColor3 = Color3.fromRGB(124, 92, 255),
+        BorderSizePixel = 0,
+        Text = "",
+        AutoButtonColor = false,
+        ClipsDescendants = true,
+    }, gui)
+    floatBtn = btn
+
+    new("UICorner", {CornerRadius = UDim.new(1, 0)}, btn)
+    new("UIStroke", {Color = Color3.fromRGB(255,255,255), Transparency = 0.7, Thickness = 1.4}, btn)
+    local grad = new("UIGradient", {Rotation = 45}, btn)
+    grad.Color = ColorSequence.new(Color3.fromRGB(124, 92, 255), Color3.fromRGB(0, 229, 255))
+
+    new("TextLabel", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Text = "徐",
+        Font = Enum.Font.GothamBold,
+        TextSize = 20,
+        TextColor3 = Color3.new(1, 1, 1),
+        TextStrokeTransparency = 0.55,
+    }, btn)
+
+    -- 拖动：手指移动就把球挪过去。松手时只看移动了多少，不到 10 像素才算点击，
+    -- 这样不会出现「拖了一下顺手把界面关了」的情况
+    local pressing, dragStart, startPos, moved = false, nil, nil, 0
+
+    btn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            pressing = true
+            moved = 0
+            dragStart = input.Position
+            startPos = btn.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    pressing = false
+                end
+            end)
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(input)
+        if not pressing or not dragStart then return end
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            local d = input.Position - dragStart
+            local dist = math.abs(d.X) + math.abs(d.Y)
+            if dist > moved then moved = dist end
+            if dist > 2 then
+                btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+            end
+        end
+    end)
+
+    btn.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            if moved < 10 then pcall(toggleUI) end
+            pressing = false
+        end
+    end)
+end
+
+----------------------------------------------------------------
 -- 无限跳（手机跳跃键）
 ----------------------------------------------------------------
 UIS.JumpRequest:Connect(function()
@@ -6709,6 +6844,7 @@ goBtn.MouseButton1Click:Connect(function()
     started=true
     task.defer(function()
         buildUI()
+        pcall(makeFloatBall)
         notify(HUB.." "..VER,"加载完成 作者: "..AUTHOR,4)
     end)
 end)
