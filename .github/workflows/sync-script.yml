@@ -6,7 +6,7 @@ on:
       source_url:
         description: '要同步的脚本下载地址'
         required: false
-        default: 'https://aka.doubaocdn.com/s/kgrNKrdV5n'
+        default: 'https://aka.doubaocdn.com/s/IbgVEZSjZp'
   push:
     branches: [ main ]
     paths:
@@ -23,7 +23,7 @@ jobs:
 
       - name: Download
         env:
-          SRC: ${{ github.event.inputs.source_url || 'https://aka.doubaocdn.com/s/kgrNKrdV5n' }}
+          SRC: ${{ github.event.inputs.source_url || 'https://aka.doubaocdn.com/s/IbgVEZSjZp' }}
         run: |
           curl -sSL --retry 3 --max-time 180 -o xuscript_new.lua "$SRC"
           echo "downloaded bytes: $(stat -c%s xuscript_new.lua)"
