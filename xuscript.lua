@@ -5356,7 +5356,8 @@ local function makeWindShim(W)
                 Size = UDim2.fromOffset(600, 440),
                 SideBarWidth = 132,
                 ScrollBarEnabled = true,
-                Topbar = {Height = 44, ButtonsType = "Mac"},
+                -- Default = 右侧方块按钮（关闭 ×、最小化、全屏）；Mac 会变成左侧彩色小圆点
+                Topbar = {Height = 44, ButtonsType = "Default"},
                 -- 悬浮按钮完全交给 WindUI 原生实现（拖动用的是它自己的 Drag 模块）
                 -- 配置照搬成熟脚本那套：胶囊、圆角 12、青粉渐变、白描边 2
                 OpenButton = {
