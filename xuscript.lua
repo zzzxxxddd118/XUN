@@ -6550,9 +6550,9 @@ local function makeFloatBall()
 
     local btn = new("TextButton", {
         Name = "Ball",
-        Size = UDim2.fromOffset(50, 50),
-        Position = UDim2.new(1, -64, 0.5, -25),
-        BackgroundColor3 = Color3.fromRGB(124, 92, 255),
+        Size = UDim2.fromOffset(90, 36),
+        Position = UDim2.new(1, -104, 0.5, -18),
+        BackgroundColor3 = Color3.fromHex("00D1FF"),
         BorderSizePixel = 0,
         Text = "",
         AutoButtonColor = false,
@@ -6560,19 +6560,43 @@ local function makeFloatBall()
     }, gui)
     floatBtn = btn
 
-    new("UICorner", {CornerRadius = UDim.new(1, 0)}, btn)
-    new("UIStroke", {Color = Color3.fromRGB(255,255,255), Transparency = 0.7, Thickness = 1.4}, btn)
-    local grad = new("UIGradient", {Rotation = 45}, btn)
-    grad.Color = ColorSequence.new(Color3.fromRGB(124, 92, 255), Color3.fromRGB(0, 229, 255))
+    -- 胶囊横条：圆角 12，青蓝到粉的横向渐变，白色 2 像素描边
+    new("UICorner", {CornerRadius = UDim.new(0, 12)}, btn)
+    new("UIStroke", {Color = Color3.new(1, 1, 1), Transparency = 0.2, Thickness = 2}, btn)
+    local grad = new("UIGradient", {Rotation = 0}, btn)
+    grad.Color = ColorSequence.new(Color3.fromHex("00D1FF"), Color3.fromHex("FF6B9D"))
+
+    -- 左侧地球图标（描边圆 + 赤道 + 经线，纯图形画的，不依赖图片资源）
+    local icon = new("Frame", {
+        Size = UDim2.fromOffset(15, 15),
+        Position = UDim2.new(0, 11, 0.5, -7),
+        BackgroundTransparency = 1,
+    }, btn)
+    new("UICorner", {CornerRadius = UDim.new(1, 0)}, icon)
+    new("UIStroke", {Color = Color3.new(1, 1, 1), Transparency = 0.1, Thickness = 1.4}, icon)
+    new("Frame", {
+        Size = UDim2.new(1, 2, 0, 1.2),
+        Position = UDim2.new(0, -1, 0.5, -0.6),
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        BorderSizePixel = 0,
+    }, icon)
+    new("Frame", {
+        Size = UDim2.new(0, 1.2, 1, 2),
+        Position = UDim2.new(0.5, -0.6, 0, -1),
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        BorderSizePixel = 0,
+    }, icon)
 
     new("TextLabel", {
-        Size = UDim2.fromScale(1, 1),
+        Size = UDim2.new(1, -30, 1, 0),
+        Position = UDim2.new(0, 30, 0, 0),
         BackgroundTransparency = 1,
-        Text = "徐",
-        Font = Enum.Font.GothamBold,
-        TextSize = 20,
+        Text = "打开",
+        Font = Enum.Font.GothamMedium,
+        TextSize = 14,
         TextColor3 = Color3.new(1, 1, 1),
-        TextStrokeTransparency = 0.55,
+        TextStrokeTransparency = 0.6,
+        TextXAlignment = Enum.TextXAlignment.Left,
     }, btn)
 
     -- 拖动：手指移动就把球挪过去。松手时只看移动了多少，不到 10 像素才算点击，
