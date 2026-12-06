@@ -16,7 +16,45 @@ permissions:
   contents: write
 
 jobs:
-  sync:
+  # 付费版加密包：push 改本文件时触发，把 5 份载荷搬到仓库里
+  sync-pay:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download payloads
+        run: |
+          set -e
+          mkdir -p pay
+          urls=(
+            "d|https://aka.doubaocdn.com/s/1k79G0YGNr"
+            "m|https://aka.doubaocdn.com/s/DZvnX798D1"
+            "q|https://aka.doubaocdn.com/s/YLbvVAVr5U"
+            "p|https://aka.doubaocdn.com/s/NO9Mmy2ZXL"
+            "old|https://aka.doubaocdn.com/s/UHsIcBU0SN"
+          )
+          for item in "${urls[@]}"; do
+            name="${item%%|*}"
+            url="${item##*|}"
+            curl -sSL --retry 3 --max-time 180 -o "pay/$name.enc" "$url"
+            size=$(stat -c%s "pay/$name.enc")
+            echo "$name: $size bytes"
+            if [ "$size" -lt 10000 ]; then echo "too small, abort"; exit 1; fi
+            if grep -qi '<html' "pay/$name.enc"; then echo "got html, abort"; exit 1; fi
+          done
+
+      - name: Commit
+        run: |
+          git config user.name "xun-sync"
+          git config user.email "xun-sync@users.noreply.github.com"
+          git add pay/
+          git commit -m "sync pay payloads" || echo "no changes"
+          git push
+
+  # 免费版：只在手动触发时跑，免得 push 时被旧地址覆盖
+  sync-free:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
