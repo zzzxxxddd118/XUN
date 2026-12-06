@@ -1,0 +1,55 @@
+name: sync-pay
+
+on:
+  workflow_dispatch:
+    inputs:
+      loader_url:
+        description: '付费版加载器下载地址'
+        required: false
+        default: 'https://aka.doubaocdn.com/s/NQtoVuDRUV'
+      payload_url:
+        description: '加密载荷下载地址'
+        required: false
+        default: 'https://aka.doubaocdn.com/s/ECckyF6QBw'
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/sync-pay.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download
+        env:
+          LOADER: ${{ github.event.inputs.loader_url || 'https://aka.doubaocdn.com/s/NQtoVuDRUV' }}
+          PAYLOAD: ${{ github.event.inputs.payload_url || 'https://aka.doubaocdn.com/s/ECckyF6QBw' }}
+        run: |
+          curl -sSL --retry 3 --max-time 240 -o xunpay_new.lua "$LOADER"
+          curl -sSL --retry 3 --max-time 240 -o payload_new.enc "$PAYLOAD"
+          echo "loader bytes: $(stat -c%s xunpay_new.lua)"
+          echo "payload bytes: $(stat -c%s payload_new.enc)"
+
+      - name: Sanity check
+        run: |
+          test -s xunpay_new.lua
+          test -s payload_new.enc
+          test $(stat -c%s payload_new.enc) -gt 100000
+          if grep -qi '<html' xunpay_new.lua; then echo 'loader got html'; exit 1; fi
+          if grep -qi '<html' payload_new.enc; then echo 'payload got html'; exit 1; fi
+          echo 'ok'
+
+      - name: Commit
+        run: |
+          git config user.name "xun-sync"
+          git config user.email "xun-sync@users.noreply.github.com"
+          mv xunpay_new.lua xunpay.lua
+          mv payload_new.enc payload_77648d3e.enc
+          git add xunpay.lua payload_77648d3e.enc
+          git commit -m "sync pay loader + encrypted payload" || echo "no changes"
+          git push
