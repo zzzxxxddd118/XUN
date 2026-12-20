@@ -1,1 +1,1 @@
-loadstring(game:HttpGet("https://aka.doubaocdn.com/s/VEJxC7nwvu"))()
+loadstring(game:HttpGet("https://aka.doubaocdn.com/s/GM48DJu8ZT"))()
